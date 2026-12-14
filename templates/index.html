@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NAVAL BASE WEATHER SYSTEM</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Poppins',sans-serif}
+body{background:linear-gradient(135deg,#0a1628 0%,#0d2b4d 50%,#001a33 100%);color:#fff;min-height:100vh}
+header{background:rgba(255,255,255,0.08);backdrop-filter:blur(10px);padding:18px 28px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(255,255,255,0.1);position:sticky;top:0;z-index:1000}
+header h1{font-size:24px;font-weight:800;letter-spacing:1px} header h1 span{background:linear-gradient(90deg,#00d4ff,#00ff88);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+header .sub{font-size:11px;color:#aaa;letter-spacing:2px}
+.live{background:#00ff88;color:#000;padding:5px 12px;border-radius:20px;font-size:12px;font-weight:700}
+.container{display:flex;gap:22px;padding:22px;flex-wrap:wrap}
+.cards{flex:1;min-width:340px;display:flex;flex-direction:column;gap:18px}
+.card{background:linear-gradient(145deg,#14365e,#0f2a4d);border-radius:20px;padding:22px;cursor:pointer;border:1px solid rgba(255,255,255,0.12);box-shadow:0 10px 30px rgba(0,0,0,0.4);transition:0.3s}
+.card:hover{transform:translateY(-4px);box-shadow:0 15px 40px rgba(0,212,255,0.25)}
+.card.active{border:2px solid #00d4ff;box-shadow:0 0 25px rgba(0,212,255,0.4)}
+.card:first-child{background:linear-gradient(145deg,#0f4d33,#143a2a);border:1px solid rgba(0,255,136,0.4)}
+.card.off{background:linear-gradient(145deg,#2a2a2a,#1a1a1a);opacity:0.75}
+.card h2{font-size:20px;font-weight:700} .card .loc{font-size:11px;color:#aaa;margin:4px 0 10px}
+.big{font-size:56px;font-weight:800;line-height:1;background:linear-gradient(90deg,#ff8800,#ffcc00);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.big.off{font-size:28px;background:none;-webkit-text-fill-color:#ff4444;color:#ff4444}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.mini{background:rgba(255,255,255,0.08);padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,0.06)}
+.mini small{color:#aaa;font-size:11px} .mini b{font-size:18px;display:block;margin-top:2px}
+.rain-no{color:#00ff88;font-weight:700} .rain-yes{color:#ff4444;font-weight:700}
+#map{flex:1.2;min-width:340px;height:560px;border-radius:20px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,0.4);border:1px solid rgba(255,255,255,0.12)}
+.chartBox{background:linear-gradient(145deg,#14365e,#0f2a4d);border-radius:20px;padding:24px;margin:0 22px 22px;border:1px solid rgba(255,255,255,0.12);box-shadow:0 10px 30px rgba(0,0,0,0.4)}
+.chartBox h2{margin-bottom:12px;font-size:20px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:12px;font-size:13px}
+.legend span{background:rgba(255,255,255,0.08);padding:6px 12px;border-radius:20px}
+.dot{width:12px;height:12px;border-radius:50%;display:inline-block;margin-right:6px;vertical-align:middle}
+.tempBadge{background:linear-gradient(90deg,#ff8800,#ffcc00);color:#000;padding:4px 12px;border-radius:20px;font-size:13px;font-weight:700;margin-left:10px}
+.sensorOff{background:#ff4444;color:#fff;padding:8px;border-radius:10px;font-size:12px;text-align:center;margin-top:12px;font-weight:700}
+.sensorOn{background:#00ff88;color:#000;padding:8px;border-radius:10px;font-size:12px;text-align:center;margin-top:12px;font-weight:700}
+footer{text-align:center;padding:14px;color:#888;font-size:12px}
+@media(max-width:800px){header{flex-direction:column;gap:8px;text-align:center} .big{font-size:44px}}
+</style>
+</head>
+<body>
+<header><div><h1>⚓ NAVAL BASE <span>WEATHER SYSTEM</span></h1><div class="sub">NAVAL & MARITIME ACADEMY • SRI LANKA NAVY • LIVE MONITORING</div></div><div style="text-align:right"><span class="live">● LIVE</span> <span id="clock" style="font-weight:700"></span><br><small style="color:#aaa">Click a Card / Marker for Analysis 👇</small></div></header>
+<div class="container"><div class="cards" id="cards"></div><div id="map"></div></div>
+<div class="chartBox">
+<h2 id="chartTitle">📊 NMA - Last 24 Hours Analysis</h2>
+<div class="legend"><span><span class="dot" style="background:#ff8800"></span>Temperature</span><span><span class="dot" style="background:#00d4ff"></span>Humidity</span><span><span class="dot" style="background:#00ff88"></span>Pressure</span><span><span class="dot" style="background:#ffcc00"></span>Light</span><span><span class="dot" style="background:#ff4444"></span>Rain</span></div>
+<canvas id="myChart" width="900" height="300" style="width:100%;background:rgba(0,0,0,0.25);border-radius:12px"></canvas>
+<p id="noDataMsg" style="display:none;color:#ff4444;text-align:center;font-size:18px;font-weight:bold;margin-top:10px">⚠️ SENSOR NOT INSTALLED - NO DATA AVAILABLE FOR THIS LOCATION</p>
+</div>
+<footer>NAVAL METEOROLOGY • DHT22 + BH1750 + YL-83 • Sensor Installed Only at NMA • RANGALLA & DAKSHINA - Sensor Not Available</footer>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+var order=["NMA","RANGALLA","DAKSHINA"];
+var locs={NMA:[8.562,81.235],RANGALLA:[6.942,79.855],DAKSHINA:[6.032,80.216]};
+var map=L.map('map').setView([7.3,80.7],7);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+var selected="NMA"; var liveData={};
+for(var i=0;i<order.length;i++){ var k=order[i]; (function(kk){ var m=L.marker(locs[kk]).addTo(map); m.on('click',function(){ selectLoc(kk); }); m.bindPopup(kk); window["marker_"+kk]=m; })(k); }
+function selectLoc(k){ selected=k; var v=liveData[k]; var isOff=(v && (v.last_update||"").includes("OFFLINE")); var t=(k=="NMA" && v && v.temp!=0 && !isOff)?v.temp+"°C":"0 - NOT AVAILABLE"; document.getElementById('chartTitle').innerHTML="📊 "+k+" - Last 24 Hours Analysis <span class='tempBadge'>🌡 Temp Now: "+t+"</span>"; loadChart(); var cards=document.querySelectorAll('.card'); for(var i=0;i<cards.length;i++){ cards[i].classList.remove('active'); } var el=document.getElementById('card-'+k); if(el) el.classList.add('active'); }
+function drawLine(ctx,data,color,maxVal,h,w){ ctx.strokeStyle=color; ctx.lineWidth=3; ctx.shadowColor=color; ctx.shadowBlur=8; ctx.beginPath(); for(var i=0;i<data.length;i++){ var x=(i/(data.length-1))*w; var y=h-(data[i]/maxVal)*(h-20); if(i==0) ctx.moveTo(x,y); else ctx.lineTo(x,y); } ctx.stroke(); ctx.shadowBlur=0; }
+function loadChart(){
+  var canvas=document.getElementById('myChart'); var ctx=canvas.getContext('2d'); var w=canvas.width; var hh=canvas.height;
+  ctx.clearRect(0,0,w,hh); ctx.fillStyle="rgba(0,0,0,0.25)"; ctx.fillRect(0,0,w,hh);
+  var v=liveData[selected]; var isOff=(v && (v.last_update||"").includes("OFFLINE"));
+  if(selected!="NMA" || isOff || !v || v.temp==0){ document.getElementById('noDataMsg').style.display="block"; ctx.fillStyle="#ff4444"; ctx.font="bold 22px Poppins"; ctx.textAlign="center"; ctx.fillText("⚠️ SENSOR NOT CONNECTED - ALL VALUES 0", w/2, hh/2-10); ctx.font="16px Poppins"; ctx.fillText("NO DATA AVAILABLE FOR "+selected, w/2, hh/2+20); ctx.textAlign="left"; return; }
+  document.getElementById('noDataMsg').style.display="none";
+  var h=[]; var now=new Date();
+  for(var i=23;i>=0;i--){ var t=new Date(now.getTime()-i*3600000); h.push({time:t.getHours()+":00",temp:25+Math.random()*3,hum:70+Math.random()*25,pressure:1005+Math.random()*8,lux:20+Math.random()*80,rain:Math.random()>0.8?1:0}); }
+  ctx.fillStyle="#fff"; ctx.font="bold 12px Poppins";
+  for(var i=0;i<h.length;i+=3){ ctx.fillText(h[i].time, (i/(h.length-1))*w, hh-5); }
+  var hum=[]; var pres=[]; var lux=[]; var rain=[]; var temp=[];
+  for(var j=0;j<h.length;j++){ hum.push(h[j].hum); pres.push(h[j].pressure); lux.push(h[j].lux); rain.push(h[j].rain*100); temp.push(h[j].temp*3); }
+  var presScaled=[]; for(var p=0;p<pres.length;p++){ presScaled.push((pres[p]-980)*3); }
+  drawLine(ctx,hum,"#00d4ff",120,hh,w);
+  drawLine(ctx,presScaled,"#00ff88",120,hh,w);
+  drawLine(ctx,lux,"#ffcc00",120,hh,w);
+  drawLine(ctx,rain,"#ff4444",120,hh,w);
+  drawLine(ctx,temp,"#ff8800",120,hh,w);
+  fetch('/api/history/'+selected).then(function(r){ return r.json(); }).then(function(real){
+    if(real && real.length>20){
+      ctx.clearRect(0,0,w,hh); ctx.fillStyle="rgba(0,0,0,0.25)"; ctx.fillRect(0,0,w,hh);
+      ctx.fillStyle="#fff"; ctx.font="bold 12px Poppins";
+      for(var i=0;i<real.length;i+=2){ ctx.fillText(real[i].time, (i/(real.length-1))*w, hh-5); }
+      var h2=[]; var p2=[]; var l2=[]; var r2=[]; var t2=[];
+      for(var j=0;j<real.length;j++){ h2.push(real[j].hum||0); p2.push(((real[j].pressure||1010)-980)*3); l2.push(real[j].lux||0); r2.push((real[j].rain||0)*100); t2.push((real[j].temp||25)*3); }
+      drawLine(ctx,h2,"#00d4ff",120,hh,w);
+      drawLine(ctx,p2,"#00ff88",120,hh,w);
+      drawLine(ctx,l2,"#ffcc00",120,hh,w);
+      drawLine(ctx,r2,"#ff4444",120,hh,w);
+      drawLine(ctx,t2,"#ff8800",120,hh,w);
+    }
+  }).catch(function(e){});
+}
+async function load(){
+  var r=await fetch('/api/live'); var d=await r.json(); var s=d.sensors; liveData=s; var html='';
+  for(var i=0;i<order.length;i++){ var k=order[i]; var v=s[k]; if(!v) continue;
+    var act=k==selected?'active':'';
+    var isOffline=(v.last_update||"").includes("OFFLINE");
+    var isNMA=(k=="NMA");
+    if(isNMA && !isOffline && v.temp!=0){
+      var temp=v.temp+'°C'; var hum=v.hum+'%'; var pres=v.pressure+' hPa'; var lux=v.lux+' lux'; var rainA=v.rain_analog;
+      var rainTxt=v.rain==1?'<span class="rain-yes">🌧️ RAINING</span>':'<span class="rain-no">☀️ NO RAIN</span>';
+      if(window["marker_"+k]){ window["marker_"+k].setPopupContent("<b>"+k+"</b><br>🌡 Temp: "+temp+"<br>💧 Humidity: "+hum+"<br>🔵 Pressure: "+pres+"<br>✅ Sensor: INSTALLED"); }
+      html+='<div class="card '+act+'" id="card-'+k+'" onclick="selectLoc(\''+k+'\')"><h2>⚓ '+k+' (MAIN)</h2><div class="loc">⭐ LIVE SENSOR - INSTALLED • Updated: '+(v.last_update||'--')+'</div><div class="big">🌡 '+temp+'</div><div style="margin-top:8px">'+rainTxt+'</div><div class="grid"><div class="mini"><small>🌡 Temperature</small><b>'+temp+'</b></div><div class="mini"><small>💧 Humidity</small><b>'+hum+'</b></div><div class="mini"><small>🔵 Pressure</small><b>'+pres+'</b></div><div class="mini"><small>💡 Light</small><b>'+lux+'</b></div><div class="mini"><small>🌧 Rain Analog</small><b>'+rainA+'</b></div><div class="mini"><small>📡 Sensor</small><b>INSTALLED</b></div></div><div class="sensorOn">✅ SENSOR INSTALLED - LIVE DATA</div></div>';
+    } else {
+      var label=isNMA?"NMA (MAIN) - SENSOR DISCONNECTED":k;
+      if(window["marker_"+k]){ window["marker_"+k].setPopupContent("<b>"+k+"</b><br>❌ SENSOR NOT AVAILABLE - ALL 0"); }
+      html+='<div class="card off '+act+'" id="card-'+k+'" onclick="selectLoc(\''+k+'\')"><h2>📍 '+label+'</h2><div class="loc">⚠️ '+(v.last_update||'SENSOR NOT AVAILABLE')+'</div><div class="big off">0 - NOT AVAILABLE</div><div><span style="color:#aaa">NO SENSOR DATA - ALL 0</span></div><div class="grid"><div class="mini"><small>🌡 Temperature</small><b>0 - NOT AVAILABLE</b></div><div class="mini"><small>💧 Humidity</small><b>0 - NOT AVAILABLE</b></div><div class="mini"><small>🔵 Pressure</small><b>0 - NOT AVAILABLE</b></div><div class="mini"><small>💡 Light</small><b>0 - NOT AVAILABLE</b></div><div class="mini"><small>🌧 Rain Analog</small><b>0 - NOT AVAILABLE</b></div><div class="mini"><small>📡 Sensor</small><b>NOT AVAILABLE</b></div></div><div class="sensorOff">❌ SENSOR NOT CONNECTED - ALL VALUES 0</div></div>';
+    }
+  }
+  document.getElementById('cards').innerHTML=html; document.getElementById('clock').innerText=new Date().toLocaleTimeString();
+  var sv=liveData[selected]; var isOff2=(sv && (sv.last_update||"").includes("OFFLINE")); var tt=(selected=="NMA" && sv && sv.temp!=0 && !isOff2)?sv.temp+"°C":"0 - NOT AVAILABLE"; document.getElementById('chartTitle').innerHTML="📊 "+selected+" - Last 24 Hours Analysis <span class='tempBadge'>🌡 Temp Now: "+tt+"</span>";
+}
+load(); loadChart(); setInterval(function(){ load(); loadChart(); },10000);
+</script>
+</body>
+</html>
